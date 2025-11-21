@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliMeal - Food Recognition & Calorie Tracker</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+
+        .hero-section {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            padding: 20px 0;
+        }
+
+        .hero-section h1 {
+            font-size: 3rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .hero-section p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            margin: 20px 0;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        .upload-area:hover {
+            background: #f8f9ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.dragover {
+            background: #e8e8ff;
+            border-color: #764ba2;
+        }
+
+        #photo {
+            display: none;
+        }
+
+        #preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .prediction-item {
+            border-left: 4px solid #667eea;
+        }
+
+        .calories-display {
+            font-size: 2rem;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .search-results {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 0.375rem;
+            display: none;
+            position: absolute;
+            z-index: 1000;
+            background: white;
+            width: 100%;
+        }
+
+        .search-result-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+
+        .search-result-item:hover {
+            background: #f8f9fa;
+        }
+
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .progress-custom {
+            height: 35px;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .stat-card {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .meals-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        @media (max-width: 768px) {
+            .hero-section h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Hero Section -->
+        <div class="hero-section">
+            <h1><i class="bi bi-cup-hot"></i> IntelliMeal</h1>
+            <p>AI-Powered Food Recognition & Calorie Tracking</p>
+        </div>
+
+        <div class="row g-4">
+            <!-- Upload Section -->
+            <div class="col-lg-6">
+                <div class="card shadow-lg">
+                    <div class="card-body">
+                        <h2 class="card-title text-center mb-4">
+                            <i class="bi bi-camera"></i> Upload Food Photo
+                        </h2>
+                        
+                        <div class="upload-area text-center" id="uploadArea">
+                            <label for="photo" class="btn btn-primary btn-lg mb-3">
+                                <i class="bi bi-image"></i> Choose Image
+                            </label>
+                            <input type="file" id="photo" accept="image/*" capture="environment">
+                            <div>
+                                <button class="btn btn-outline-primary" onclick="document.getElementById('photo').click()">
+                                    <i class="bi bi-camera-fill"></i> Take Photo
+                                </button>
+                            </div>
+                            <p class="mt-3 text-muted">or drag and drop</p>
+                        </div>
+                        
+                        <div class="text-center">
+                            <img id="preview" alt="Preview" class="img-fluid">
+                        </div>
+                        
+                        <div class="text-center mt-3">
+                            <button id="uploadBtn" class="btn btn-success btn-lg" disabled>
+                                <i class="bi bi-search"></i> Analyze Food
+                            </button>
+                        </div>
+
+                        <!-- Results Section -->
+                        <div class="results mt-4" id="results" style="display: none;">
+                            <h4 class="mb-3"><i class="bi bi-graph-up"></i> Predictions</h4>
+                            <div id="predictions"></div>
+                            
+                            <div class="calories-display text-center my-4" id="caloriesDisplay"></div>
+
+                            <!-- Correction Section -->
+                            <div class="correction-section border-top pt-4 mt-4">
+                                <h5 class="mb-3">Not correct? Search and correct:</h5>
+                                
+                                <div class="position-relative mb-3">
+                                    <input type="text" class="form-control" id="foodSearch" placeholder="Search for food...">
+                                    <div class="search-results" id="searchResults"></div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <input type="number" class="form-control" id="portionInput" placeholder="Portion (grams)" step="1" min="0">
+                                </div>
+                                
+                                <button class="btn btn-primary w-100" id="confirmBtn" style="display:none;">
+                                    <i class="bi bi-check-circle"></i> Confirm & Save
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Section -->
+            <div class="col-lg-6">
+                <div class="card shadow-lg">
+                    <div class="card-body">
+                        <h2 class="card-title mb-4">
+                            <i class="bi bi-bar-chart"></i> Today's Summary
+                        </h2>
+                        
+                        <!-- Progress Bar -->
+                        <div class="mb-4">
+                            <div class="progress progress-custom" role="progressbar">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated bg-gradient" 
+                                     id="progressFill" 
+                                     style="width: 0%; background: linear-gradient(90deg, #667eea, #764ba2);">
+                                    0%
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Stats Grid -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-6 col-md-3">
+                                <div class="stat-card bg-light rounded">
+                                    <div class="stat-value" id="totalCalories">0</div>
+                                    <div class="text-muted small">Calories</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="stat-card bg-light rounded">
+                                    <div class="stat-value" id="totalProtein">0g</div>
+                                    <div class="text-muted small">Protein</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="stat-card bg-light rounded">
+                                    <div class="stat-value" id="totalFat">0g</div>
+                                    <div class="text-muted small">Fat</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="stat-card bg-light rounded">
+                                    <div class="stat-value" id="totalCarbs">0g</div>
+                                    <div class="text-muted small">Carbs</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Meals -->
+                        <h4 class="mt-4 mb-3"><i class="bi bi-clock-history"></i> Recent Meals</h4>
+                        <div class="meals-list" id="mealsList">
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                                <p class="mt-2">No meals logged today</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const photoInput = document.getElementById('photo');
+        const preview = document.getElementById('preview');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadArea = document.getElementById('uploadArea');
+        const results = document.getElementById('results');
+        let currentMealId = null;
+        let selectedFoodId = null;
+
+        // File input change
+        photoInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = 'block';
+                uploadBtn.disabled = false;
+            }
+        };
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                photoInput.files = e.dataTransfer.files;
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = 'block';
+                uploadBtn.disabled = false;
+            }
+        });
+
+        // Upload button
+        uploadBtn.onclick = async () => {
+            const file = photoInput.files[0];
+            if (!file) return;
+
+            uploadBtn.disabled = true;
+            const originalText = uploadBtn.innerHTML;
+            uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Analyzing...';
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                let csrftoken = getCookie('csrftoken');
+                const headers = {};
+                if (csrftoken) {
+                    headers['X-CSRFToken'] = csrftoken;
+                }
+                
+                const response = await fetch('/api/meal/upload/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: headers,
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayResults(data);
+                    currentMealId = data.meal_id;
+                    loadDailySummary();
+                } else {
+                    showError(data.error || 'Upload failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = originalText;
+            }
+        };
+
+        function displayResults(data) {
+            results.style.display = 'block';
+            const predictionsDiv = document.getElementById('predictions');
+            
+            predictionsDiv.innerHTML = data.predictions.map((p, index) => `
+                <div class="card mb-2 prediction-item">
+                    <div class="card-body py-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge bg-primary me-2">#${index + 1}</span>
+                                <strong class="prediction-label">${p.label}</strong>
+                            </div>
+                            <span class="badge bg-info">${(p.confidence * 100).toFixed(1)}%</span>
+                        </div>
+                        <small class="text-muted">Confidence: ${(p.confidence * 100).toFixed(1)}%</small>
+                    </div>
+                </div>
+            `).join('');
+
+            const caloriesDiv = document.getElementById('caloriesDisplay');
+            if (data.estimated_calories) {
+                caloriesDiv.innerHTML = `
+                    <div class="alert alert-info mb-0">
+                        <i class="bi bi-fire"></i> Estimated: <strong>${data.estimated_calories} calories</strong>
+                    </div>
+                `;
+            } else {
+                caloriesDiv.innerHTML = `
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> Calories: Not available
+                    </div>
+                `;
+            }
+        }
+
+        // Food search
+        let searchTimeout;
+        const searchInput = document.getElementById('foodSearch');
+        const searchResults = document.getElementById('searchResults');
+        
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(searchTimeout);
+            const query = e.target.value.trim();
+            
+            if (query.length < 2) {
+                searchResults.style.display = 'none';
+                return;
+            }
+
+            searchTimeout = setTimeout(async () => {
+                try {
+                    const response = await fetch(`/api/food/search/?q=${encodeURIComponent(query)}`);
+                    const foods = await response.json();
+                    displaySearchResults(foods);
+                } catch (error) {
+                    console.error('Search error:', error);
+                }
+            }, 300);
+        });
+
+        // Close search results when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.style.display = 'none';
+            }
+        });
+
+        function displaySearchResults(foods) {
+            if (foods.length === 0) {
+                searchResults.style.display = 'none';
+                return;
+            }
+
+            searchResults.innerHTML = foods.map(food => `
+                <div class="search-result-item" onclick="selectFood(${food.id}, '${food.name.replace(/'/g, "\\'")}')">
+                    <i class="bi bi-search me-2"></i>${food.name}
+                </div>
+            `).join('');
+            searchResults.style.display = 'block';
+        }
+
+        function selectFood(id, name) {
+            selectedFoodId = id;
+            document.getElementById('foodSearch').value = name;
+            searchResults.style.display = 'none';
+            document.getElementById('confirmBtn').style.display = 'block';
+        }
+
+        // Confirm meal
+        document.getElementById('confirmBtn').onclick = async () => {
+            if (!currentMealId || !selectedFoodId) {
+                showError('Please select a food item');
+                return;
+            }
+
+            const portion = parseFloat(document.getElementById('portionInput').value);
+            if (!portion || portion <= 0) {
+                showError('Please enter a valid portion size');
+                return;
+            }
+
+            const confirmBtn = document.getElementById('confirmBtn');
+            const originalText = confirmBtn.innerHTML;
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+
+            try {
+                let csrftoken = getCookie('csrftoken');
+                const response = await fetch(`/api/meal/${currentMealId}/confirm/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(csrftoken ? {'X-CSRFToken': csrftoken} : {})
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        food_item_id: selectedFoodId,
+                        portion_g: portion
+                    })
+                });
+
+                if (response.ok) {
+                    // Show success alert using Bootstrap
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert alert-success alert-dismissible fade show';
+                    alertDiv.innerHTML = `
+                        <i class="bi bi-check-circle"></i> Meal confirmed and saved!
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    `;
+                    results.insertBefore(alertDiv, results.firstChild);
+                    
+                    loadDailySummary();
+                    // Reset form
+                    setTimeout(() => {
+                        results.style.display = 'none';
+                        photoInput.value = '';
+                        preview.style.display = 'none';
+                        document.getElementById('foodSearch').value = '';
+                        document.getElementById('portionInput').value = '';
+                        confirmBtn.style.display = 'none';
+                    }, 2000);
+                } else {
+                    const data = await response.json();
+                    showError(data.error || 'Failed to confirm meal');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = originalText;
+            }
+        };
+
+        // Load daily summary
+        async function loadDailySummary() {
+            try {
+                const response = await fetch('/api/user/daily-summary/', {
+                    credentials: 'include'
+                });
+                const data = await response.json();
+
+                document.getElementById('totalCalories').textContent = data.total_calories || 0;
+                document.getElementById('totalProtein').textContent = (data.total_protein || 0) + 'g';
+                document.getElementById('totalFat').textContent = (data.total_fat || 0) + 'g';
+                document.getElementById('totalCarbs').textContent = (data.total_carbs || 0) + 'g';
+
+                const progress = data.progress_percentage || 0;
+                const progressFill = document.getElementById('progressFill');
+                progressFill.style.width = progress + '%';
+                progressFill.textContent = progress.toFixed(1) + '%';
+                
+                // Update progress bar color based on progress
+                if (progress > 100) {
+                    progressFill.style.background = 'linear-gradient(90deg, #dc3545, #c82333)';
+                } else if (progress > 80) {
+                    progressFill.style.background = 'linear-gradient(90deg, #ffc107, #e0a800)';
+                } else {
+                    progressFill.style.background = 'linear-gradient(90deg, #667eea, #764ba2)';
+                }
+
+                const mealsList = document.getElementById('mealsList');
+                if (data.meals && data.meals.length > 0) {
+                    mealsList.innerHTML = data.meals.map(meal => `
+                        <div class="card mb-2">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>${meal.predicted_label?.name || 'Unknown'}</strong>
+                                        <div class="text-muted small">
+                                            <i class="bi bi-clock"></i> ${new Date(meal.created_at).toLocaleTimeString()}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span class="badge bg-primary fs-6">${meal.calories_estimated || 0} cal</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    mealsList.innerHTML = `
+                        <div class="text-center text-muted py-4">
+                            <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                            <p class="mt-2">No meals logged today</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading summary:', error);
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'alert alert-danger alert-dismissible fade show';
+            errorDiv.innerHTML = `
+                <i class="bi bi-exclamation-triangle"></i> ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            results.insertBefore(errorDiv, results.firstChild);
+            setTimeout(() => {
+                const bsAlert = new bootstrap.Alert(errorDiv);
+                bsAlert.close();
+            }, 5000);
+        }
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // Load summary on page load
+        loadDailySummary();
+    </script>
+</body>
+</html>
